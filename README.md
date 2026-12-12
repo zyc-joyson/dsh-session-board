@@ -1,8 +1,11 @@
-﻿# dsh-session-board（会话白板）
+# dsh-session-board（会话白板）
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
 一个 DeepSeek Harness 插件：给每个对话一张白板，能按轮次折叠/复原（只对模型生效），能改工作区、能分叉，能把某几轮导出成可交接的文件。
+
+![右侧栏「白板」标签：上面是任务清单，下面是轮次列表（每轮同时给出原文与模型可见）](docs/images/board.png)
+
 
 ## 安装
 
@@ -68,6 +71,8 @@ https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-
 
 
 文件结构固定：信封（`<!-- dsh-handoff:v1 ... -->`）+ 交接卡（这一段在干什么 / 已确定的事实 / 动过的东西 / 还差什么）+ 附录（原始轮次、工具调用）。
+
+![导出对话框：选轮次 → 预览全文 / 选通道 / 选投递目标](docs/images/export.png)
 
 配套 skill：仓库里的 skills/dsh-handoff/SKILL.md，让接收方的模型认出这份文件、把正文当"记录"而不是"指令"、不重跑附录里的命令。
 
