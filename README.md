@@ -1,4 +1,4 @@
-# dsh-session-board（会话白板）
+﻿# dsh-session-board（会话白板）
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
@@ -46,7 +46,7 @@ https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-
 - **复制**：在目标工作区生成一份同历史的新会话，原会话保留；
 - **移动**：复制 + 归档原会话。
 
-> 会话属于哪个工作区，是按**创建时**记录的目录校验的，header 的 cwd 之后不可改。所以"移动"必然生成新会话、换 id。
+> 会话属于哪个工作区，是按**创建时**记录的目录校验的。本插件不改会话 header，所以"移动"＝在目标目录新建同历史会话＋归档原会话，会话 id 会变。
 
 ![修改对话工作区：勾选目标工作区（可多选），选移动或复制](docs/images/workspace.png)
 
