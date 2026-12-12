@@ -1,5 +1,7 @@
 ﻿# dsh-session-board（会话白板）
 
+> 仓库：https://github.com/zyc-joyson/dsh-session-board
+
 一个 DeepSeek Harness 插件：给每个对话一张白板，能按轮次折叠/复原（只对模型生效），能改工作区、能分叉，能把某几轮导出成可交接的文件。
 
 ## 它能做什么

@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Session whiteboard: per-conversation task summary, plus moving or copying a conversation into another workspace.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zyc-joyson/dsh-session-board.git"
+  },
+  "homepage": "https://github.com/zyc-joyson/dsh-session-board",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
