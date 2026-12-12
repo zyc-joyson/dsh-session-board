@@ -1,0 +1,27 @@
+{
+  "meta": {
+    "title": "Session board",
+    "description": "A task-list whiteboard for each conversation, and a Session menu action that moves or copies a conversation into other workspaces."
+  },
+  "board": {
+    "title": "Summary board",
+    "empty": "The board is empty. Let the model read this conversation, or write a few items yourself.",
+    "summarize": "Summarize",
+    "working": "Working…",
+    "add": "Add item",
+    "insights": "Context insights"
+  },
+  "page": {
+    "title": "Session boards",
+    "search": "Search title or directory",
+    "open": "Open"
+  },
+  "transfer": {
+    "menu": "Change conversation workspace…",
+    "title": "Change conversation workspace",
+    "move": "Move to these workspaces",
+    "copy": "Copy into these workspaces",
+    "cancel": "Cancel",
+    "empty": "This profile has no workspaces yet."
+  }
+}

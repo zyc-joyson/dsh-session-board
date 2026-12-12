@@ -1,0 +1,4 @@
+- insert:
+    - id: session-board
+      name: dsh-session-board
+      config: {}
