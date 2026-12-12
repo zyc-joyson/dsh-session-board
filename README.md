@@ -48,9 +48,13 @@ https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-
 
 > 会话属于哪个工作区，是按**创建时**记录的目录校验的，header 的 cwd 之后不可改。所以"移动"必然生成新会话、换 id。
 
+![修改对话工作区：勾选目标工作区（可多选），选移动或复制](docs/images/workspace.png)
+
 ### 4. 从某一轮分叉（会话行菜单）
 
 列出你真实输入过的每一轮，选一轮作为切点，把到那一轮为止的完整历史复制成新会话，原对话不动。
+
+![从某一轮分叉：每行是一轮真实提问，右侧是事件序号](docs/images/fork.png)
 
 ### 5. 导出交接包
 
