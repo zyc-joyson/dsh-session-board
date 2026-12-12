@@ -4,6 +4,17 @@
 
 一个 DeepSeek Harness 插件：给每个对话一张白板，能按轮次折叠/复原（只对模型生效），能改工作区、能分叉，能把某几轮导出成可交接的文件。
 
+## 安装
+
+1. 下载 `dist/dsh-session-board-1.0.0.tgz`（或 Release 附件）；
+2. DSH → **Plugins → Add plugin**，指向这个 tgz；
+3. 可选：把 `skills/dsh-handoff/SKILL.md` 复制到 `%USERPROFILE%\.dsh\skills\dsh-handoff\`，接收方才能认交接包。
+
+下载地址（右键另存为）：
+
+```
+https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-1.0.0.tgz
+```
 ## 它能做什么
 
 ### 1. 总结白板（右侧栏「白板」标签）
