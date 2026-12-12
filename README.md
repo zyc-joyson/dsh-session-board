@@ -6,7 +6,7 @@
 
 ## 安装
 
-1. 下载 `dist/dsh-session-board-1.0.0.tgz`（或 Release 附件）；
+1. 下载 [dsh-session-board-1.0.0.tgz](https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-1.0.0.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
 2. DSH → **Plugins → Add plugin**，指向这个 tgz；
 3. 可选：把 `skills/dsh-handoff/SKILL.md` 复制到 `%USERPROFILE%\.dsh\skills\dsh-handoff\`，接收方才能认交接包。
 
