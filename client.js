@@ -644,10 +644,12 @@ window.__ModuleLoader__.load({
       const [target, setTarget] = useState('')
       const [query, setQuery] = useState('')
       const [wake, setWake] = useState(true)
+      const [showArchived, setShowArchived] = useState(false)
       const { rows } = useSessionRows()
       const { data: liveState } = useRemote('/state')
       // Every session the Client knows about: cold ones are resumed on delivery.
       const live = Object.entries(rows ?? {}).map(([id, row]) => ({ id, title: titleOfRow(row) }))
+      const archivedSet = new Set(liveState?.archived ?? [])
 
       const range = { sessionId: state.sessionId, start: state.startSeq, end: state.endSeq }
 
@@ -772,11 +774,22 @@ window.__ModuleLoader__.load({
                 value: query,
                 onChange: (event) => setQuery(event.target.value),
               }),
+              (liveState?.archived?.length ?? 0) > 0
+                ? h('label', { style: { display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: T.textSecondary } },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: showArchived,
+                      onChange: (event) => setShowArchived(event.target.checked),
+                      style: { accentColor: T.link },
+                    }),
+                    `显示已归档（${liveState.archived.length}）`)
+                : null,
               h('div', { style: { ...css.list, maxHeight: '30vh', border: `1px solid ${T.border}`, borderRadius: 8, padding: 4 } },
                 [
                   { id: '', title: '不投递，只导出文件' },
                   { id: '__new__', title: '新建对话（当前工作区）' },
                   ...live.filter(row => {
+                    if (!showArchived && archivedSet.has(row.id)) return false
                     const needle = query.trim().toLowerCase()
                     return needle === '' || `${row.title ?? ''} ${row.id}`.toLowerCase().includes(needle)
                   }).slice(0, 60),

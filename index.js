@@ -234,7 +234,13 @@ function publicState(ctx) {
   for (const [id, board] of Object.entries(store.sessions)) {
     boards[id] = boardOf(store, id)
   }
-  return { sessions, boards, workspaces, dataDir: dataDir() }
+  return {
+    sessions,
+    boards,
+    workspaces,
+    archived: [...(ctx.get('workspaceRegistry')?.archivedSessionIds ?? [])],
+    dataDir: dataDir(),
+  }
 }
 
 /* ------------------------------------------------------------- summarization */
