@@ -621,7 +621,16 @@ window.__ModuleLoader__.load({
           const sessions = ctxRef?.get?.('sessions')
           if (!sessions || typeof sessions.fork !== 'function') throw new Error('这个版本没有提供分叉接口')
           const childId = await sessions.fork({ sessionId: state.sessionId, atSeq: picked, increaseTitle: true })
-          setResult({ ok: true, text: `已创建分叉会话 ${String(childId).slice(0, 14)}` })
+          // Name the fork after the turn it came from, so a long list of forks stays readable.
+          const turnIndex = turns.findIndex(turn => turn.seq === picked) + 1
+          const base = String(state.title ?? '').trim()
+          const forkTitle = `${base || '对话'} · 第${turnIndex}轮分叉`
+          let titled = forkTitle
+          try {
+            const renamed = await api('/rename', { sessionId: childId, title: forkTitle })
+            if (typeof renamed?.title === 'string') titled = renamed.title
+          } catch { /* naming is best-effort; the fork itself already exists */ }
+          setResult({ ok: true, text: `已创建分叉会话：${titled}` })
           try { ctxRef?.get?.('uiWorkspace')?.openSession?.(childId) } catch { /* open is optional */ }
           setDialog({ kind: undefined })
         } catch (problem) {

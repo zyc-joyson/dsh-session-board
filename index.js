@@ -27,6 +27,7 @@ export const inject = [
   'sessionProjections',
   'sessionQuery',
   'agentPresets',
+  'sessionTitle',
 ]
 
 const PREFIX = '/dsh-session-board'
@@ -1322,7 +1323,18 @@ export function apply(ctx, pluginConfig) {
             disposeObservation(observed)
           }
         }
-        if (route === '/board') {
+        if (route === '/rename') {
+        if (typeof params.sessionId !== 'string' || typeof params.title !== 'string' || params.title.trim() === '') {
+          return sendJson(res, 400, { ok: false, error: 'sessionId and title are required' })
+        }
+        const live = ctx.get('sessions').get(params.sessionId)
+        if (live === undefined) throw new Error('会话没有打开，无法改名')
+        const service = ctx.get('sessionTitle')
+        if (!service || typeof service.rename !== 'function') throw new Error('当前版本没有会话标题服务')
+        const snapshot = service.rename(live, params.title.trim())
+        return sendJson(res, 200, { ok: true, sessionId: params.sessionId, title: snapshot?.title ?? params.title.trim() })
+      }
+      if (route === '/board') {
           if (typeof params.sessionId !== 'string' || !params.sessionId) {
             return sendJson(res, 400, { ok: false, error: 'sessionId is required' })
           }
