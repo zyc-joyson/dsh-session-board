@@ -2,6 +2,10 @@
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
+![downloads](https://img.shields.io/github/downloads/zyc-joyson/dsh-session-board/total)
+![latest](https://img.shields.io/github/v/release/zyc-joyson/dsh-session-board)
+
+
 一个 DeepSeek Harness 插件：给每个对话一张白板，能按轮次折叠/复原（只对模型生效），能改工作区、能分叉，能把某几轮导出成可交接的文件。
 
 ![右侧栏「白板」标签：上面是任务清单，下面是轮次列表（每轮同时给出原文与模型可见）](docs/images/board.png)
@@ -9,14 +13,14 @@
 
 ## 安装
 
-1. 下载 [dsh-session-board-1.0.1.tgz](https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-1.0.1.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
+1. 下载 [dsh-session-board-1.0.1.tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/dsh-session-board-1.0.1.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
 2. DSH → **Plugins → Add plugin**，指向这个 tgz；
 3. 可选：把 `skills/dsh-handoff/SKILL.md` 复制到 `%USERPROFILE%\.dsh\skills\dsh-handoff\`，接收方才能认交接包。
 
 下载地址（右键另存为）：
 
 ```
-https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-1.0.1.tgz
+https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/dsh-session-board-1.0.1.tgz
 ```
 ## 它能做什么
 
