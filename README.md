@@ -78,12 +78,16 @@ https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-
 
 ![导出对话框：选轮次 → 预览全文 / 选通道 / 选投递目标](docs/images/export.png)
 
-配套 skill：仓库里的 skills/dsh-handoff/SKILL.md，让接收方的模型认出这份文件、把正文当"记录"而不是"指令"、不重跑附录里的命令。
+配套 skill（可选）：`skills/dsh-handoff/SKILL.md`。它不属于插件本体，是**给接收方模型看的说明**——让收到 `<!-- dsh-handoff:v1` 的模型把正文当"记录"而不是"当前指令"、不重跑附录里的命令、遇到"源机器文件"时直说没有。
 
-安装到本机：
+- 只在自己机器上折叠/迁移/导出，不装它也没关系；
+- 要把交接包发给别人（或别的机器），**对方需要装**，否则对方模型只会当普通文本读。
+
+安装（装完重启 DSH，技能目录是启动时扫描的）：
 
 ```
-copy skills\dsh-handoff\SKILL.md  %USERPROFILE%\.dsh\skills\dsh-handoff\SKILL.md
+mkdir "%USERPROFILE%\.dsh\skills\dsh-handoff" 2>nul
+copy skills\dsh-handoff\SKILL.md "%USERPROFILE%\.dsh\skills\dsh-handoff\SKILL.md"
 ```
 
 ## 已知限制（请务必读）
