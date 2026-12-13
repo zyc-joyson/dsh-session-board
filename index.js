@@ -533,7 +533,14 @@ async function presetComposition(ctx, sessionId) {
 async function collapseRange(ctx, sessionId, start, end) {
   const live = ctx.get('sessions').get(sessionId)
   if (live === undefined) throw new Error('会话没有打开，先打开它再折叠')
-  const nodes = Array.isArray(live.surface?.nodes) ? live.surface.nodes : []
+  const rawNodes = Array.isArray(live.surface?.nodes) ? live.surface.nodes : []
+  // A surface node can itself be a range (a previous replacement over several seqs); flatten it
+  // so selection, shadowing and `sourceEventSeqs` always deal in plain numbers.
+  const nodes = []
+  for (const node of rawNodes) {
+    if (Array.isArray(node)) nodes.push(...node)
+    else nodes.push(node)
+  }
   const from = nodes.indexOf(start)
   const requested = nodes.indexOf(end)
   if (from < 0) throw new Error(`选区不在当前表面里（start=${start}）`)
@@ -595,26 +602,27 @@ async function restoreReplacement(ctx, sessionId, seq) {
   if (current.length > 0) groups.push(current)
   const pieces = groups.filter(group => group.length > 0).map(group => group.join('\n\n'))
   if (pieces.length === 0) throw new Error('替换件没有记录原文，无法复原')
-  // One replacement node can only stand in for the whole span, so the restored span comes back
-  // as one block at its original surface position (structure is not restored, only text). The
-  // source kind keeps it from being rendered or echoed as a user utterance.
-  const joinedText = pieces.join('\n\n---\n\n')
-  const text = joinedText.length > 20000
-    ? `${joinedText.slice(0, 20000)}\n…（复原内容过长，已截断 ${joinedText.length - 20000} 字）`
-    : joinedText
-  const record = live.append('user/message', {
-    content: [{ type: 'text', text }],
-    source: { kind: 'runtime-context' },
-    role: 'user',
-    id: randomUUID(),
-  }, {
-    surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq },
-    sourceEventSeqs: [seq],
-  })
+  // One restored message per original prompt, with `kind: 'user'`: that is the only way the
+  // turn list (which counts real prompts) gets the same number of turns back. A merged block
+  // or a `runtime-context` copy would slip out of the count and make turns look lost.
+  const appended = []
+  const at = Date.now()
+  for (const text of pieces) {
+    const options = appended.length === 0
+      ? { surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq] }
+      : { surfaceOp: 'append' }
+    const record = live.append('user/message', {
+      content: [{ type: 'text', text }],
+      source: { kind: 'user', rpcId: `restore-${at}-${appended.length}` },
+      role: 'user',
+      id: randomUUID(),
+    }, options)
+    appended.push(record.seq)
+  }
   return {
-    seq: record.seq,
-    restored: 1,
-    restoredLength: text.length,
+    seq: appended[0],
+    restored: appended.length,
+    restoredLength: pieces.reduce((total, text) => total + text.length, 0),
   }
 }
 async function transfer(ctx, { sessionId, workspaceIds, mode }) {
