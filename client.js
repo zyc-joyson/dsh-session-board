@@ -276,13 +276,37 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function restoreSelection() {
+        const picked = turns.filter(turn => selected.includes(turn.index) && turn.replaced)
+        if (picked.length === 0) {
+          setNotice('选中的轮次里没有可复原的（已复原的轮次不能再次复原）')
+          return
+        }
+        setBusy(true)
+        setNotice(undefined)
+        try {
+          let done = 0
+          for (const turn of picked) {
+            await api('/restore', { sessionId, seq: turn.startSeq })
+            done += 1
+          }
+          setSelected([])
+          await reload()
+          setNotice(`已复原 ${done} 轮（每轮原位换回，顺序不变）`)
+        } catch (problem) {
+          setNotice(problem.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
       async function restore(turn) {
         setBusy(true)
         setNotice(undefined)
         try {
           await api('/restore', { sessionId, seq: turn.startSeq })
           await reload()
-          setNotice('已复原（文本级：原来多段会合并成一段）')
+          setNotice('已复原（每轮原位换回，顺序不变）')
         } catch (problem) {
           setNotice(problem.message)
         } finally {
@@ -307,6 +331,10 @@ window.__ModuleLoader__.load({
             disabled: busy || pickedCount === 0,
             onClick: () => { void collapse() },
           }, busy ? '处理中…' : '折叠所选'),
+          h(Button, {
+            disabled: busy || pickedCount === 0,
+            onClick: () => { void restoreSelection() },
+          }, '复原所选'),
           h(Button, {
             disabled: busy || pickedCount === 0,
             onClick: () => {

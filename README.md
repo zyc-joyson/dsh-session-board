@@ -1,4 +1,4 @@
-# dsh-session-board（会话白板）
+﻿# dsh-session-board（会话白板）
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
@@ -35,7 +35,7 @@ https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-
 - **原文**：聊天记录里看到的版本；
 - **模型可见**：模型下一次请求里真正看到的内容。
 
-选中若干轮（点选 / Shift 区间），点「折叠所选」：
+选中若干轮（点选 / Shift 区间），点「折叠所选」——插件会**按轮逐条折叠**，每轮一个占位，占位就在它原来的位置：
 
 - 插件向会话**追加一条占位消息**，用 `surfaceOp: replace` 顶掉那几轮；
 - **模型看不见原文了，聊天界面照旧显示原文**（人类转录只取 append 事件，替换件是 model-only）；

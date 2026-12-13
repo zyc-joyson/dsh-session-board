@@ -555,19 +555,49 @@ async function collapseRange(ctx, sessionId, start, end) {
     last = index
   }
   const endSeq = nodes[last]
-  const shadowed = nodes.slice(from, last + 1)
-  const turns = shadowed.filter(seq => live.eventAt(seq)?.type === 'user/message').length
-  const text = `（这里原本有 ${turns || 1} 段对话，已折叠；原文仍在日志里，可在白板里复原）`
-  const appended = live.append('user/message', {
-    content: [{ type: 'text', text }],
-    source: { kind: 'user', rpcId: `collapse-${Date.now()}` },
-    role: 'user',
-    id: randomUUID(),
-  }, {
-    surfaceOp: { op: 'replace', startSeq: start, endSeq },
-    sourceEventSeqs: shadowed,
-  })
-  return { seq: appended.seq, shadowedCount: shadowed.length, turns }
+  // Fold one turn at a time, each into its own placeholder over that turn's own range. A single
+  // placeholder spanning several turns cannot be undone in place (one node must expand back into
+  // many), which is what made restore scramble the order; per-turn placeholders keep a 1:1
+  // replacement, so restore is a plain in-place swap.
+  const isPrompt = (seq) => {
+    const item = live.eventAt(seq)
+    return item?.type === 'user/message' && item?.data?.source?.kind === 'user'
+  }
+  const segments = []
+  let segmentStart = from
+  for (let index = from + 1; index <= last; index += 1) {
+    if (isPrompt(nodes[index])) {
+      segments.push([segmentStart, index - 1])
+      segmentStart = index
+    }
+  }
+  segments.push([segmentStart, last])
+
+  const created = []
+  const at = Date.now()
+  let shadowedCount = 0
+  for (const [segmentFrom, segmentTo] of segments) {
+    const shadowed = nodes.slice(segmentFrom, segmentTo + 1)
+    const turns = shadowed.filter(seq => isPrompt(seq)).length || 1
+    const text = `（这里原本有 ${turns} 段对话，已折叠；原文仍在日志里，可在白板里复原）`
+    const record = live.append('user/message', {
+      content: [{ type: 'text', text }],
+      source: { kind: 'user', rpcId: `collapse-${at}-${created.length}` },
+      role: 'user',
+      id: randomUUID(),
+    }, {
+      surfaceOp: { op: 'replace', startSeq: nodes[segmentFrom], endSeq: nodes[segmentTo] },
+      sourceEventSeqs: shadowed,
+    })
+    created.push({ seq: record.seq, shadowed: shadowed.length, turns })
+    shadowedCount += shadowed.length
+  }
+  return {
+    seq: created[0]?.seq,
+    created,
+    shadowedCount,
+    turns: segments.length,
+  }
 }
 
 /**
@@ -581,48 +611,34 @@ async function restoreReplacement(ctx, sessionId, seq) {
   if (event === undefined) throw new Error('找不到这条替换记录')
   if (event.surfaceOp === 'append' || event.surfaceOp === undefined) throw new Error('这条不是替换件，无法复原')
   const sources = Array.isArray(event.sourceEventSeqs) ? event.sourceEventSeqs : []
-  // Group by the original user prompt: one restored message per prompt, carrying that prompt
-  // plus everything that followed it. Per-event messages would explode the turn count (three
-  // turns came back as fifty messages), and one merged blob would collapse them into one.
-  const groups = []
-  let current = []
-  let seenPrompt = false
+  // A per-turn placeholder covers exactly one turn, so restore is a 1:1 in-place swap: the turn's
+  // own text goes back where it was. Order, position and turn count all stay as they were; only
+  // the structure inside the turn (tool cards, separate reply steps) becomes plain text.
+  const pieces = []
   for (const source of sources) {
     const item = live.eventAt(source)
     if (item === undefined) continue
-    const isPrompt = item.type === 'user/message' && item.data?.source?.kind === 'user'
-    if (isPrompt && seenPrompt) {
-      groups.push(current)
-      current = []
-    }
-    if (isPrompt) seenPrompt = true
     const text = String(textOf(item.data ?? {})).trim()
-    if (text !== '') current.push(text)
+    if (text !== '') pieces.push(text)
   }
-  if (current.length > 0) groups.push(current)
-  const pieces = groups.filter(group => group.length > 0).map(group => group.join('\n\n'))
   if (pieces.length === 0) throw new Error('替换件没有记录原文，无法复原')
-  // One restored message per original prompt, with `kind: 'user'`: that is the only way the
-  // turn list (which counts real prompts) gets the same number of turns back. A merged block
-  // or a `runtime-context` copy would slip out of the count and make turns look lost.
-  const appended = []
-  const at = Date.now()
-  for (const text of pieces) {
-    const options = appended.length === 0
-      ? { surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq] }
-      : { surfaceOp: 'append' }
-    const record = live.append('user/message', {
-      content: [{ type: 'text', text }],
-      source: { kind: 'user', rpcId: `restore-${at}-${appended.length}` },
-      role: 'user',
-      id: randomUUID(),
-    }, options)
-    appended.push(record.seq)
-  }
+  const joined = pieces.join('\n\n')
+  const text = joined.length > 40000
+    ? `${joined.slice(0, 40000)}\n…（复原内容过长，已截断 ${joined.length - 40000} 字）`
+    : joined
+  const record = live.append('user/message', {
+    content: [{ type: 'text', text }],
+    source: { kind: 'user', rpcId: `restore-${Date.now()}` },
+    role: 'user',
+    id: randomUUID(),
+  }, {
+    surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq },
+    sourceEventSeqs: [seq],
+  })
   return {
-    seq: appended[0],
-    restored: appended.length,
-    restoredLength: pieces.reduce((total, text) => total + text.length, 0),
+    seq: record.seq,
+    restored: 1,
+    restoredLength: text.length,
   }
 }
 async function transfer(ctx, { sessionId, workspaceIds, mode }) {
