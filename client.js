@@ -205,7 +205,12 @@ window.__ModuleLoader__.load({
           checked: task.done === true,
           title: '勾上＝已完成（文字会加删除线）',
           style: { marginTop: 3, accentColor: T.link },
-          onChange: () => onChange(tasks.map((item, i) => (i === index ? { ...item, done: !item.done } : item))),
+          onChange: () => {
+            const next = tasks.map((item, i) => (i === index
+              ? { ...item, done: !item.done, ...(item.status === undefined ? {} : { status: item.done ? 'todo' : 'done' }) }
+              : item))
+            onChange(next)
+          },
         }),
         task.status
           ? h('span', {
