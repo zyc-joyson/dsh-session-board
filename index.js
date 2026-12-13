@@ -564,23 +564,46 @@ async function restoreReplacement(ctx, sessionId, seq) {
   if (event === undefined) throw new Error('找不到这条替换记录')
   if (event.surfaceOp === 'append' || event.surfaceOp === undefined) throw new Error('这条不是替换件，无法复原')
   const sources = Array.isArray(event.sourceEventSeqs) ? event.sourceEventSeqs : []
-  const text = sources
-    .map(source => textOf(live.eventAt(source)?.data ?? {}))
-    .filter(Boolean)
-    .join('\n\n')
-    .trim()
-  if (!text) throw new Error('替换件没有记录原文，无法复原')
-  const restored = text.length > 20000 ? `${text.slice(0, 20000)}\n…（复原内容过长，已截断）` : text
-  const appended = live.append('user/message', {
-    content: [{ type: 'text', text: restored }],
-    source: { kind: 'user', rpcId: `restore-${Date.now()}` },
-    role: 'user',
-    id: randomUUID(),
-  }, {
-    surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq },
-    sourceEventSeqs: [seq],
-  })
-  return { seq: appended.seq, restoredLength: restored.length }
+  // Group by the original user prompt: one restored message per prompt, carrying that prompt
+  // plus everything that followed it. Per-event messages would explode the turn count (three
+  // turns came back as fifty messages), and one merged blob would collapse them into one.
+  const groups = []
+  let current = []
+  let seenPrompt = false
+  for (const source of sources) {
+    const item = live.eventAt(source)
+    if (item === undefined) continue
+    const isPrompt = item.type === 'user/message' && item.data?.source?.kind === 'user'
+    if (isPrompt && seenPrompt) {
+      groups.push(current)
+      current = []
+    }
+    if (isPrompt) seenPrompt = true
+    const text = String(textOf(item.data ?? {})).trim()
+    if (text !== '') current.push(text)
+  }
+  if (current.length > 0) groups.push(current)
+  const pieces = groups.filter(group => group.length > 0).map(group => group.join('\n\n'))
+  if (pieces.length === 0) throw new Error('替换件没有记录原文，无法复原')
+  const appended = []
+  const at = Date.now()
+  for (const text of pieces) {
+    const options = appended.length === 0
+      ? { surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq] }
+      : { surfaceOp: 'append' }
+    const record = live.append('user/message', {
+      content: [{ type: 'text', text }],
+      source: { kind: 'user', rpcId: `restore-${at}-${appended.length}` },
+      role: 'user',
+      id: randomUUID(),
+    }, options)
+    appended.push(record.seq)
+  }
+  return {
+    seq: appended[0],
+    restored: appended.length,
+    restoredLength: pieces.reduce((total, text) => total + text.length, 0),
+  }
 }
 async function transfer(ctx, { sessionId, workspaceIds, mode }) {
   const registry = ctx.get('workspaceRegistry')
