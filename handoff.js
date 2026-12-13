@@ -286,6 +286,14 @@ export async function injectBundle(ctx, { targetSessionId, file, digest, newIn, 
     if (workspace !== undefined) {
       try { await workspace.attachSession(target) } catch { /* grouping is cosmetic */ }
     }
+    // Mark these so they are never mistaken for a conversation the user started.
+    try {
+      const titles = ctx.get('sessionTitle')
+      const child = agents.get?.(target)?.session
+      if (titles !== undefined && typeof titles.rename === 'function' && child !== undefined) {
+        await titles.rename(child, '交接包投递（自动创建）')
+      }
+    } catch { /* naming is cosmetic */ }
   }
 
   if (agents.get?.(target) === undefined) {

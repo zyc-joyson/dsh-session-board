@@ -433,6 +433,10 @@ async function turnsOf(ctx, sessionId) {
       original: turn.original.slice(0, 400),
       visible: turn.visible.slice(0, 400),
       replaced: turn.replaced === true,
+      // A restore is also a replacement; only the collapse marker means "hidden from the model".
+      kind: turn.replaced === true
+        ? (turn.visible.startsWith('（这里原本有') ? 'folded' : 'restored')
+        : 'normal',
       ...(live === undefined ? { note: '会话未打开，只读原文视图' } : {}),
     }))
   } finally {
@@ -585,24 +589,26 @@ async function restoreReplacement(ctx, sessionId, seq) {
   if (current.length > 0) groups.push(current)
   const pieces = groups.filter(group => group.length > 0).map(group => group.join('\n\n'))
   if (pieces.length === 0) throw new Error('替换件没有记录原文，无法复原')
-  const appended = []
-  const at = Date.now()
-  for (const text of pieces) {
-    const options = appended.length === 0
-      ? { surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq] }
-      : { surfaceOp: 'append' }
-    const record = live.append('user/message', {
-      content: [{ type: 'text', text }],
-      source: { kind: 'user', rpcId: `restore-${at}-${appended.length}` },
-      role: 'user',
-      id: randomUUID(),
-    }, options)
-    appended.push(record.seq)
-  }
+  // One replacement node can only stand in for the whole span, so the restored span comes back
+  // as one block at its original surface position (structure is not restored, only text). The
+  // source kind keeps it from being rendered or echoed as a user utterance.
+  const joinedText = pieces.join('\n\n---\n\n')
+  const text = joinedText.length > 20000
+    ? `${joinedText.slice(0, 20000)}\n…（复原内容过长，已截断 ${joinedText.length - 20000} 字）`
+    : joinedText
+  const record = live.append('user/message', {
+    content: [{ type: 'text', text }],
+    source: { kind: 'runtime-context' },
+    role: 'user',
+    id: randomUUID(),
+  }, {
+    surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq },
+    sourceEventSeqs: [seq],
+  })
   return {
-    seq: appended[0],
-    restored: appended.length,
-    restoredLength: pieces.reduce((total, text) => total + text.length, 0),
+    seq: record.seq,
+    restored: 1,
+    restoredLength: text.length,
   }
 }
 async function transfer(ctx, { sessionId, workspaceIds, mode }) {
@@ -647,6 +653,23 @@ async function transfer(ctx, { sessionId, workspaceIds, mode }) {
         ...(composition?.setup === undefined ? {} : { setup: composition.setup }),
       })
       await workspace.attachSession(childId)
+      // A copy keeps the source's first messages, so its derived title is identical; without a
+      // suffix the sidebar shows several indistinguishable conversations.
+      try {
+        const titles = ctx.get('sessionTitle')
+        let base
+        try {
+          const source = ctx.get('sessions')?.get?.(sessionId)
+          const sourceTitle = source === undefined ? undefined : await titles?.get?.(source)
+          if (typeof sourceTitle?.title === 'string' && sourceTitle.title.trim()) base = sourceTitle.title
+        } catch { /* fall back below */ }
+        base = (base ?? sessionTitle(liveSession(ctx, sessionId)) ?? '会话').replace(/（副本(?: \d+)?）$/, '')
+        const child = ctx.get('agents')?.get?.(childId)?.session
+        if (titles !== undefined && typeof titles.rename === 'function') {
+          if (child !== undefined) await titles.rename(child, `${base}（副本）`)
+          else await titles.rename(childId, `${base}（副本）`)
+        }
+      } catch { /* the copy still works without a rename */ }
       created.push({ sessionId: childId, workspaceId: String(workspace.id), workspaceTitle: workspace.title })
     }
   } finally {
@@ -740,7 +763,8 @@ const tools = [
     output: toolOutput(value => JSON.stringify(value).slice(0, 4000)),
     execute: async (args, ctx) => {
       const store = readStore()
-      if (!args?.sessionId) {
+      const target = args?.sessionId ?? args?.__self
+      if (!target) {
         return {
           boards: Object.entries(store.sessions).map(([id, board]) => ({
             sessionId: id,
@@ -750,7 +774,7 @@ const tools = [
           })),
         }
       }
-      return { sessionId: args.sessionId, ...boardOf(store, args.sessionId) }
+      return { sessionId: target, ...boardOf(store, target) }
     },
   },
   {
@@ -759,7 +783,7 @@ const tools = [
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['sessionId', 'tasks'],
+      required: ['tasks'],
       properties: {
         sessionId: { type: 'string' },
         tasks: { type: 'array', items: { type: 'object', additionalProperties: true } },
@@ -769,17 +793,18 @@ const tools = [
     output: toolOutput(value => `已保存 ${value.tasks.length} 项任务`),
     execute: async (args, ctx) => {
       const store = readStore()
-      const session = liveSession(ctx, args.sessionId)
+      const target = args.sessionId ?? args.__self
+      const session = liveSession(ctx, target)
       const tasks = normalizeTasks(args.tasks)
-      store.sessions[args.sessionId] = {
-        ...(store.sessions[args.sessionId] ?? {}),
+      store.sessions[target] = {
+        ...(store.sessions[target] ?? {}),
         tasks,
-        title: args.title ?? sessionTitle(session) ?? store.sessions[args.sessionId]?.title,
-        cwd: sessionCwd(session) ?? store.sessions[args.sessionId]?.cwd,
+        title: args.title ?? sessionTitle(session) ?? store.sessions[target]?.title,
+        cwd: sessionCwd(session) ?? store.sessions[target]?.cwd,
         updatedAt: new Date().toISOString(),
       }
       writeStore(store)
-      return { sessionId: args.sessionId, tasks }
+      return { sessionId: target, tasks }
     },
   },
   {
@@ -788,9 +813,8 @@ const tools = [
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['sessionId'],
       properties: {
-        sessionId: { type: 'string' },
+        sessionId: { type: 'string', description: 'Defaults to this conversation.' },
         start: { type: 'number', description: 'First event seq of the range to summarize.' },
         end: { type: 'number', description: 'Last event seq of the range to summarize.' },
         recent: { type: 'number', description: 'Summarize only the last N user prompts.' },
@@ -799,8 +823,9 @@ const tools = [
     },
     output: toolOutput(value => value.tasks.map(task => `- ${task.text}`).join('\n')),
     execute: async (args, ctx) => {
-      const { tasks } = await summarize(ctx, args.sessionId, args)
-      return { sessionId: args.sessionId, tasks }
+      const target = args.sessionId ?? args.__self
+      const { tasks } = await summarize(ctx, target, args)
+      return { sessionId: target, tasks }
     },
   },
   {
@@ -818,6 +843,20 @@ const tools = [
     },
     output: toolOutput(value => value.created.map(item => `${item.workspaceTitle} → ${item.sessionId}`).join('\n')),
     execute: async (args, ctx) => transfer(ctx, args),
+  },
+  {
+    name: 'session_board_whoami',
+    description: 'Report which conversation this agent is running in, so it never confuses itself with a copy.',
+    parameters: { type: 'object', additionalProperties: false, properties: {} },
+    output: toolOutput(value => JSON.stringify(value)),
+    execute: async (args, ctx, input) => {
+      const agent = input?.agent
+      const sessionId = agent?.id ?? agent?.session?.id ?? agent?.sessionId
+      return {
+        sessionId: sessionId === undefined ? null : String(sessionId),
+        agentKeys: agent === undefined || agent === null ? [] : Object.keys(agent),
+      }
+    },
   },
 ]
 
@@ -837,7 +876,7 @@ export function apply(ctx, pluginConfig) {
     for (const tool of tools) {
       ctx.effect(() => ctx.tools.register({
         ...tool,
-        execute: async (args) => tool.execute(args, ctx),
+        execute: async (args, input) => tool.execute({ ...(args ?? {}), __self: input?.agent?.id }, ctx, input),
       }))
     }
   }
@@ -952,6 +991,38 @@ export function apply(ctx, pluginConfig) {
             redactions: bundle.redactions.slice(0, 30),
           })
         }
+        if (route === '/svc') {
+          if (typeof params.sessionId === 'string') {
+            const titles = ctx.get('sessionTitle')
+            const live = ctx.get('sessions').get(params.sessionId)
+            const out = {}
+            for (const [label, subject] of [['session', live?.session ?? live], ['id', params.sessionId]]) {
+              if (subject === undefined) { out[label] = 'no-subject'; continue }
+              try {
+                out[label] = await titles.get(subject)
+              } catch (error) {
+                out[label] = `error:${String(error?.message ?? error).slice(0, 120)}`
+              }
+            }
+            return sendJson(res, 200, { ok: true, titles: out })
+          }
+          const names = ['sessionTitle']
+          const found = {}
+          for (const name of names) {
+            try {
+              const service = ctx.get(name)
+              if (service !== undefined) {
+                found[name] = Object.getOwnPropertyNames(Object.getPrototypeOf(service))
+                  .filter(key => key !== 'constructor')
+                  .slice(0, 20)
+              }
+            } catch (error) {
+              found[name] = `error:${String(error?.message ?? error)}`
+            }
+          }
+          return sendJson(res, 200, { ok: true, found })
+        }
+
         if (route === '/reveal') {
           const file = String(params.file ?? '')
           const root = path.resolve(path.join(homeDir(), 'session-board', 'exports'))
@@ -1133,10 +1204,26 @@ export function apply(ctx, pluginConfig) {
         if (route === '/archive') {
           const registry = ctx.get('workspaceRegistry')
           const archived = registry?.archivedSessionIds
+          if (params.action === 'archive' && typeof params.sessionId === 'string') {
+            try {
+              await registry.archiveSession(params.sessionId)
+              return sendJson(res, 200, { ok: true, archived: params.sessionId })
+            } catch (error) {
+              return sendJson(res, 200, { ok: false, error: error instanceof Error ? error.message : String(error) })
+            }
+          }
           if (params.action === 'unarchive' && typeof params.sessionId === 'string') {
             try {
               await registry.unarchiveSession(params.sessionId)
               return sendJson(res, 200, { ok: true, unarchived: params.sessionId })
+            } catch (error) {
+              return sendJson(res, 200, { ok: false, error: error instanceof Error ? error.message : String(error) })
+            }
+          }
+          if (params.action === 'archive' && typeof params.sessionId === 'string') {
+            try {
+              await registry.archiveSession(params.sessionId)
+              return sendJson(res, 200, { ok: true, archived: params.sessionId })
             } catch (error) {
               return sendJson(res, 200, { ok: false, error: error instanceof Error ? error.message : String(error) })
             }

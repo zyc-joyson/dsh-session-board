@@ -346,20 +346,22 @@ window.__ModuleLoader__.load({
           h('div', { style: { flex: 1, minWidth: 0 } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
               h('span', { style: { fontWeight: 500, fontSize: 12 } }, `第 ${turn.index} 轮`),
-              turn.replaced
+              turn.kind === 'folded'
                 ? h('span', { style: { ...css.hint, fontSize: 11, color: T.link } }, '已折叠')
-                : null,
-              turn.replaced
+                : turn.kind === 'restored'
+                  ? h('span', { style: { ...css.hint, fontSize: 11, color: T.textMuted } }, '已复原')
+                  : null,
+              turn.kind === 'folded'
                 ? h('button', {
                     type: 'button',
                     onClick: (event) => { event.stopPropagation(); void restore(turn) },
                     style: { ...css.btn, padding: '0 6px', fontSize: 11, marginLeft: 'auto' },
                   }, '复原')
                 : null),
-            h('div', { style: { ...css.hint, marginTop: 2, color: turn.replaced ? T.textMuted : T.textSecondary } },
-              turn.replaced ? '原文：' : '',
+            h('div', { style: { ...css.hint, marginTop: 2, color: turn.kind === 'folded' ? T.textMuted : T.textSecondary } },
+              turn.kind === 'folded' ? '原文：' : '',
               (turn.original || '（无文字内容）').slice(0, 80)),
-            turn.replaced
+            turn.kind === 'folded'
               ? h('div', { style: { ...css.hint, marginTop: 2, fontSize: 11, color: T.link } },
                   `模型可见：${(turn.visible || '').slice(0, 80)}`)
               : null)))),
@@ -369,6 +371,13 @@ window.__ModuleLoader__.load({
 
     function BoardPanel(props) {
       const sessionId = props?.sessionId || props?.tab?.sessionId || props?.tab?.record?.sessionId
+      const sessionSource = props?.sessionId
+        ? 'props'
+        : props?.tab?.sessionId
+          ? 'tab'
+          : props?.tab?.record?.sessionId
+            ? 'tab.record'
+            : 'none'
       const { data, loading, error, reload } = useRemote('/state')
       const clientTitle = useTitle(sessionId)
       const [busy, setBusy] = useState(false)
@@ -453,7 +462,8 @@ window.__ModuleLoader__.load({
           h('option', { value: 'board' }, '看板')),
           h(Button, { onClick: addTask, disabled: busy }, '＋'),
           h(Button, { onClick: summarize, disabled: busy }, busy ? '处理中…' : '模型总结')),
-        h('div', { style: css.hint }, title),
+        h('div', { style: { ...css.hint, ...mono, marginTop: -4 } },
+          `${title} · ${String(sessionId).slice(8, 16)} · src=${sessionSource}`),
         notice ? h('div', { style: notice.includes('项') ? css.hint : css.error }, notice) : null,
         draft !== undefined
           ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
