@@ -628,6 +628,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [target, setTarget] = useState('')
       const [query, setQuery] = useState('')
+      const [wake, setWake] = useState(true)
       const { rows } = useSessionRows()
       const { data: liveState } = useRemote('/state')
       // Every session the Client knows about: cold ones are resumed on delivery.
@@ -679,8 +680,18 @@ window.__ModuleLoader__.load({
             payload = await api('/inject', { targetSessionId: created, file, digest: `${preview?.turns ?? ''} 段对话`, visible: 'true' })
             setResult({ ok: true, text: `已新建会话 ${String(created).slice(0, 14)} 并投递` })
           } else {
-            payload = await api('/inject', { targetSessionId: target, file, digest: `${preview?.turns ?? ''} 段对话` })
-            setResult({ ok: true, text: '已投递到目标会话（它在目标会话的下一条消息时生效）' })
+            payload = await api('/inject', {
+              targetSessionId: target,
+              file,
+              digest: `${preview?.turns ?? ''} 段对话`,
+              ...(wake ? { visible: 'true' } : {}),
+            })
+            setResult({
+              ok: true,
+              text: wake
+                ? '已投递并唤醒目标会话（那边会出现一条 [交接包] 消息并开始处理）'
+                : '已静默注入（不会自动开始，等你在那边发任意一句话才生效）',
+            })
           }
           void payload
         } catch (problem) {
@@ -732,6 +743,14 @@ window.__ModuleLoader__.load({
         channel === 'local'
           ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
               h('div', { style: css.hint }, '导出后投递到哪个会话（可选）：'),
+              h('label', { style: { display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 } },
+                h('input', {
+                  type: 'checkbox',
+                  checked: wake,
+                  onChange: (event) => setWake(event.target.checked),
+                  style: { accentColor: T.link },
+                }),
+                '投递后自动开始（会在目标会话里留下一条 [交接包] 消息）'),
               h('input', {
                 style: { ...css.input, padding: '4px 6px' },
                 placeholder: '按标题搜索会话',

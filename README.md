@@ -69,8 +69,9 @@ https://github.com/zyc-joyson/dsh-session-board/raw/main/dist/dsh-session-board-
 
 | 目标 | 机制 | 你能看到什么 |
 |---|---|---|
-| 已有对话 | `agent.inject` | 聊天里不新增消息，那句话进入模型下一次请求 |
-| 冷会话（没打开） | 先自动 `resume` 再 inject | 同上，不需要你先点开它 |
+| 已有对话（默认） | `agent.inject` | 聊天里不新增消息，那句话进入模型下一次请求，**不会自动开始**，要在那边发一句话才生效 |
+| 已有对话（勾"投递后自动开始"） | `agent.followup` | 目标会话里出现一条 `[交接包]` 消息，并立刻开跑 |
+| 冷会话（没打开） | 先自动 `resume` 再投递 | 同上，不需要你先点开它 |
 | 新建对话（当前工作区） | 官方 `sessions.create` + `followup` | 新会话里出现一条 `[交接包]` 消息，并立刻开跑 |
 
 
