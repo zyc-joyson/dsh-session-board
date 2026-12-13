@@ -574,6 +574,14 @@ async function collapseRange(ctx, sessionId, start, end) {
   }
   segments.push([segmentStart, last])
 
+  // The final segment can be just a prompt: the reply has not landed yet (still generating).
+  // Folding that would leave the reply outside the placeholder, which reads to the model as
+  // "answers with no questions". Refuse instead of producing a half-folded exchange.
+  const tailSegment = segments[segments.length - 1]
+  if (tailSegment[0] === tailSegment[1] && isPrompt(nodes[tailSegment[0]])) {
+    throw new Error('这一轮的回答还没落盘（可能仍在生成）：等它回复结束后再折叠，否则回答会留在折叠之外')
+  }
+
   const created = []
   const at = Date.now()
   let shadowedCount = 0
