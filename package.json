@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "dsh-session-board",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Session whiteboard: per-conversation task summary, plus moving or copying a conversation into another workspace.",
