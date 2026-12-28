@@ -14,11 +14,17 @@
 
 ## 安装
 
-从 npm 安装（推荐）：
+从 GitHub 安装（当前推荐）：
+
+```sh
+dsh plugin --profile desktop add github:zyc-joyson/dsh-session-board
+# 其它 profile 把 desktop 换成对应名字，例如 web
+```
+
+从 npm 安装（`@zyc-joyson/dsh-session-board` 发布后可用）：
 
 ```sh
 dsh plugin --profile desktop add @zyc-joyson/dsh-session-board
-# 其它 profile 把 desktop 换成对应名字，例如 web
 ```
 
 或下载 tgz 手动安装：
