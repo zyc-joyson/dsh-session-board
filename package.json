@@ -1,9 +1,24 @@
 {
-  "name": "dsh-session-board",
+  "name": "@zyc-joyson/dsh-session-board",
   "version": "1.0.1",
-  "private": true,
   "type": "module",
-  "description": "Session whiteboard: per-conversation task summary, plus moving or copying a conversation into another workspace.",
+  "description": "Session whiteboard for DeepSeek Harness: hide selected turns from the model while chat still shows them, fork from any turn, and export or deliver redacted handoff packs to existing or new sessions; plus task summaries and workspace moves.",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "session",
+    "session-management",
+    "context-management",
+    "context-pruning",
+    "conversation-fork",
+    "handoff",
+    "session-export",
+    "whiteboard"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zyc-joyson/dsh-session-board.git"

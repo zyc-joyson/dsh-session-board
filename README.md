@@ -1,17 +1,27 @@
-﻿# dsh-session-board（会话白板）
+# dsh-session-board（会话白板）
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
+![npm](https://img.shields.io/npm/v/@zyc-joyson/dsh-session-board)
 ![downloads](https://img.shields.io/github/downloads/zyc-joyson/dsh-session-board/total)
 ![latest](https://img.shields.io/github/v/release/zyc-joyson/dsh-session-board)
 
 
-一个 DeepSeek Harness 插件：给每个对话一张白板，能按轮次折叠/复原（只对模型生效），能改工作区、能分叉，能把某几轮导出成可交接的文件。
+一个 DeepSeek Harness 插件：给每个对话一张白板。按轮次折叠/复原对话（模型看不到选中的轮次、聊天界面照旧显示原文），从任意轮次分叉新会话，把选中的轮次导出成脱敏交接包并投递到已有或新建会话；另有任务清单总结与工作区迁移。
 
 ![右侧栏「白板」标签：上面是任务清单，下面是轮次列表（每轮同时给出原文与模型可见）](docs/images/board.png)
 
 
 ## 安装
+
+从 npm 安装（推荐）：
+
+```sh
+dsh plugin --profile desktop add @zyc-joyson/dsh-session-board
+# 其它 profile 把 desktop 换成对应名字，例如 web
+```
+
+或下载 tgz 手动安装：
 
 1. 下载 [dsh-session-board-1.0.1.tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/dsh-session-board-1.0.1.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
 2. DSH → **Plugins → Add plugin**，指向这个 tgz；
