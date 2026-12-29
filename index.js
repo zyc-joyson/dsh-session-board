@@ -15,7 +15,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { buildBundle, injectBundle, writeBundle } from './handoff.js'
 
-export const name = 'dsh-session-board'
+export const name = '@zyc-joyson/dsh-session-board'
 export const inject = [
   'webServer',
   'tools',
