@@ -1,4 +1,4 @@
-# dsh-session-board（会话白板）
+﻿# dsh-session-board（会话白板）
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
@@ -29,14 +29,14 @@ dsh plugin --profile desktop add @zyc-joyson/dsh-session-board
 
 或下载 tgz 手动安装：
 
-1. 下载 [dsh-session-board-1.0.1.tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/dsh-session-board-1.0.1.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
+1. 下载 [zyc-joyson-dsh-session-board-1.0.1.tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/zyc-joyson-dsh-session-board-1.0.1.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
 2. DSH → **Plugins → Add plugin**，指向这个 tgz；
 3. 可选：把 `skills/dsh-handoff/SKILL.md` 复制到 `%USERPROFILE%\.dsh\skills\dsh-handoff\`，接收方才能认交接包。
 
 下载地址（右键另存为）：
 
 ```
-https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/dsh-session-board-1.0.1.tgz
+https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/zyc-joyson-dsh-session-board-1.0.1.tgz
 ```
 ## 它能做什么
 
