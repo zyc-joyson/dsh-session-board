@@ -176,7 +176,8 @@ function listWorkspaces(ctx) {
     return all.map(workspace => ({
       id: String(workspace.id),
       title: workspace.title,
-      path: workspace.path,
+      // 0.4: a workspace owns an environment; its main directory replaces the old `workspace.path`
+      path: registry.environments?.mainDirectory?.(workspace.defaultEnvironmentId) ?? workspace.path,
     }))
   } catch {
     return []
@@ -186,12 +187,15 @@ function listWorkspaces(ctx) {
 function boardOf(store, sessionId) {
   const board = store.sessions[sessionId]
   if (!board) return { tasks: [], updatedAt: null }
-  return {
+  const value = {
     tasks: Array.isArray(board.tasks) ? board.tasks : [],
     updatedAt: board.updatedAt ?? null,
-    title: board.title,
-    cwd: board.cwd,
   }
+  // 0.4 validates tool output as lossless JSON and rejects explicit `undefined` values.
+  // A freshly created board (for example through session_board_set) has no title/cwd yet.
+  if (board.title !== undefined) value.title = board.title
+  if (board.cwd !== undefined) value.cwd = board.cwd
+  return value
 }
 
 function normalizeTasks(input) {
@@ -220,15 +224,22 @@ function publicState(ctx) {
   const store = readStore()
   const workspaces = listWorkspaces(ctx)
   const workspaceOfPath = new Map(workspaces.map(workspace => [workspace.path, workspace]))
+  const registry = ctx.get('workspaceRegistry')
   const sessions = {}
   for (const session of liveSessions(ctx)) {
     const id = String(session.id ?? session.sessionId ?? '')
     if (!id) continue
     const cwd = sessionCwd(session)
+    // 0.4: membership is a registry fact (`resolveBySession`), not "header cwd === workspace dir".
+    let workspaceId
+    try {
+      workspaceId = registry?.resolveBySession?.(id)?.id
+    } catch { /* fall through to the directory match */ }
+    if (workspaceId === undefined && cwd !== undefined) workspaceId = workspaceOfPath.get(cwd)?.id
     sessions[id] = {
       title: sessionTitle(session),
       cwd,
-      workspaceId: cwd === undefined ? undefined : workspaceOfPath.get(cwd)?.id,
+      workspaceId: workspaceId === undefined ? undefined : String(workspaceId),
     }
   }
   const boards = {}
@@ -669,23 +680,31 @@ async function transfer(ctx, { sessionId, workspaceIds, mode }) {
     const events = observed.events
     const boundary = events?.at(-1)?.seq
     if (boundary === undefined) throw new Error('这个会话还没有可复制的历史')
-    const { buildForkSeed } = await import('@deepseek-ai/dsh-session/fork')
-    const seed = buildForkSeed(events, boundary)
-
+    let sourceEventTitle
+    for (let index = events.length - 1; index >= 0; index--) {
+      const event = events[index]
+      if (event?.type === 'session/title' && typeof event?.data?.title === 'string' && event.data.title.trim()) {
+        sourceEventTitle = event.data.title
+        break
+      }
+    }
     const composition = await presetComposition(ctx, sessionId)
     const selection = ctx.get('agentDefaultModel')?.currentSelection?.() ?? {}
 
     for (const workspace of targets) {
       const childId = `session-${randomUUID()}`
-      await agents.create({
-        sessionId: childId,
-        seed,
-        inheritedEventCount: boundary + 1,
+      const targetPath = registry.environments?.mainDirectory?.(workspace.defaultEnvironmentId) ?? workspace.path
+      if (typeof targetPath !== 'string' || targetPath.length === 0) {
+        throw new Error(`工作区 ${workspace.title} 没有可用目录`)
+      }
+      const child = await observed.data.fork(childId, {
+        at: boundary,
         meta: {
-          cwd: workspace.path,
-          isSeeded: true,
+          cwd: targetPath,
           ...(composition?.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
         },
+      })
+      await agents.createFromData(child, {
         ...(selection.provider === undefined || selection.model === undefined
           ? {}
           : { agentOptions: { provider: selection.provider, model: selection.model } }),
@@ -702,7 +721,7 @@ async function transfer(ctx, { sessionId, workspaceIds, mode }) {
           const sourceTitle = source === undefined ? undefined : await titles?.get?.(source)
           if (typeof sourceTitle?.title === 'string' && sourceTitle.title.trim()) base = sourceTitle.title
         } catch { /* fall back below */ }
-        base = (base ?? sessionTitle(liveSession(ctx, sessionId)) ?? '会话').replace(/（副本(?: \d+)?）$/, '')
+        base = (base ?? sourceEventTitle ?? sessionTitle(liveSession(ctx, sessionId)) ?? '会话').replace(/（副本(?: \d+)?）$/, '')
         const child = ctx.get('agents')?.get?.(childId)?.session
         if (titles !== undefined && typeof titles.rename === 'function') {
           if (child !== undefined) await titles.rename(child, `${base}（副本）`)
@@ -1218,7 +1237,7 @@ export function apply(ctx, pluginConfig) {
           for (const workspace of registry?.list?.() ?? []) {
             perWorkspace[String(workspace.id)] = {
               title: workspace.title,
-              path: workspace.path,
+              path: registry?.environments?.mainDirectory?.(workspace.defaultEnvironmentId) ?? workspace.path,
               sessions: [...(workspace.sessionIds ?? [])].map(String),
             }
           }

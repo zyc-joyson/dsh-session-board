@@ -1,4 +1,4 @@
-﻿# dsh-session-board（会话白板）
+# dsh-session-board（会话白板）
 
 > 仓库：https://github.com/zyc-joyson/dsh-session-board
 
@@ -7,7 +7,7 @@
 ![latest](https://img.shields.io/github/v/release/zyc-joyson/dsh-session-board)
 
 
-一个 DeepSeek Harness 插件：给每个对话一张白板。按轮次折叠/复原对话（模型看不到选中的轮次、聊天界面照旧显示原文），从任意轮次分叉新会话，把选中的轮次导出成脱敏交接包并投递到已有或新建会话；另有任务清单总结与工作区迁移。
+一个 DeepSeek Harness 插件：给每个对话一张白板。按轮次折叠/复原对话（模型看不到选中的轮次、聊天界面照旧显示原文）；分叉用的是 DSH 官方原生能力，本插件只在侧边栏会话行「⋯」菜单里补一个**选轮次的入口**；把选中的轮次导出成脱敏交接包并投递到已有或新建会话；另有任务清单总结与工作区迁移。
 
 ![右侧栏「白板」标签：上面是任务清单，下面是轮次列表（每轮同时给出原文与模型可见）](docs/images/board.png)
 
@@ -29,14 +29,14 @@ dsh plugin --profile desktop add @zyc-joyson/dsh-session-board
 
 或下载 tgz 手动安装：
 
-1. 下载 [zyc-joyson-dsh-session-board-1.0.1.tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/zyc-joyson-dsh-session-board-1.0.1.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
+1. 下载 [zyc-joyson-dsh-session-board-1.0.2.tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.2/zyc-joyson-dsh-session-board-1.0.2.tgz)（或到 [Releases](https://github.com/zyc-joyson/dsh-session-board/releases) 取）；
 2. DSH → **Plugins → Add plugin**，指向这个 tgz；
 3. 可选：把 `skills/dsh-handoff/SKILL.md` 复制到 `%USERPROFILE%\.dsh\skills\dsh-handoff\`，接收方才能认交接包。
 
 下载地址（右键另存为）：
 
 ```
-https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/zyc-joyson-dsh-session-board-1.0.1.tgz
+https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.2/zyc-joyson-dsh-session-board-1.0.2.tgz
 ```
 ## 它能做什么
 
@@ -72,11 +72,16 @@ https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/zyc-joy
 
 ![修改对话工作区：勾选目标工作区（可多选），选移动或复制](docs/images/workspace.png)
 
-### 4. 从某一轮分叉（会话行菜单）
+### 4. 分叉会话：官方分叉的选轮次入口（侧边栏会话行「⋯」菜单）
 
-列出你真实输入过的每一轮，选一轮作为切点，把到那一轮为止的完整历史复制成新会话，原对话不动。
+**分叉是 DSH 官方原生能力，不是本插件新增的功能。** DSH 自带的「分叉会话」在侧边栏会话行「⋯」菜单和会话底部都有入口，默认从最新完成的轮次分叉。本插件只是复用同一个入口，补一个能指定分叉点的选择器：
 
-![从某一轮分叉：每行是一轮真实提问，右侧是事件序号](docs/images/fork.png)
+- 点法：侧边栏对应会话的「⋯」→「分叉会话（选轮次）…」→ 在列表里点选一轮（每行都是一轮真实提问，右侧是事件序号）；
+- 底层调用官方 `sessions.fork({ sessionId, atSeq, increaseTitle: true })`，没有自造分叉逻辑；
+- 结果是到那一轮为止的完整历史副本，原对话不动，标题自动记为「原标题 · 第 N 轮分叉」；
+- 不想要这个入口可以不用它，官方的三点菜单分叉、快捷键和底部按轮分叉都不受影响。
+
+![分叉会话（选轮次）：每行是一轮真实提问，右侧是事件序号](docs/images/fork.png)
 
 ### 5. 导出交接包
 
@@ -94,7 +99,7 @@ https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.1/zyc-joy
 | 已有对话（默认） | `agent.inject` | 聊天里不新增消息，那句话进入模型下一次请求，**不会自动开始**，要在那边发一句话才生效 |
 | 已有对话（勾"投递后自动开始"） | `agent.followup` | 目标会话里出现一条 `[交接包]` 消息，并立刻开跑 |
 | 冷会话（没打开） | 先自动 `resume` 再投递 | 同上，不需要你先点开它 |
-| 新建对话（当前工作区） | 官方 `sessions.create` + `followup` | 新会话里出现一条 `[交接包]` 消息，并立刻开跑 |
+| 新建对话（当前工作区） | 官方工作区空白会话（0.4 走 `uiWorkspace.connectWorkspace`，旧版 `sessions.create`）+ `followup` | 新会话里出现一条 `[交接包]` 消息，并立刻开跑 |
 
 
 文件结构固定：信封（`<!-- dsh-handoff:v1 ... -->`）+ 交接卡（这一段在干什么 / 已确定的事实 / 动过的东西 / 还差什么）+ 附录（原始轮次、工具调用）。

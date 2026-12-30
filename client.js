@@ -4,7 +4,7 @@
  * Surfaces:
  *  - right-sidebar tab: the current conversation's whiteboard,
  *  - first-class sidebar page: every stored whiteboard,
- *  - Session row menu: "修改对话工作区…" and "从某一轮分叉…", plus their dialogs.
+ *  - Session row menu: "修改对话工作区…" and "分叉会话（选轮次）…", plus their dialogs.
  */
 window.__ModuleLoader__.load({
   id: '@zyc-joyson/dsh-session-board',
@@ -640,8 +640,8 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return h(Dialog, { title: '从某一轮分叉', subtitle: state.title || state.sessionId, onClose: () => setDialog({ kind: undefined }) },
-        h('div', { style: css.hint }, '选一个分叉点：保存到那一轮为止的全部历史，之后另起一条线，原对话不受影响。'),
+      return h(Dialog, { title: '分叉会话 · 选轮次', subtitle: state.title || state.sessionId, onClose: () => setDialog({ kind: undefined }) },
+        h('div', { style: css.hint }, '分叉是 DSH 官方能力，这里只是选一个分叉点：保存到那一轮为止的全部历史，之后另起一条线，原对话不受影响。'),
         loading ? h('div', { style: css.hint }, '读取对话轮次…') : null,
         error ? h('div', { style: css.error }, `读取失败：${error}`) : null,
         loading || error ? null : h('div', { style: css.list },
@@ -717,19 +717,30 @@ window.__ModuleLoader__.load({
         try {
           let payload
           if (target === '__new__') {
-            // Create through the Client controller so the Host catalogues the Session and the
-            // sidebar learns about it immediately; the plugin only writes the handoff.
-            const sessions = ctxRef?.get?.('sessions')
-            if (!sessions || typeof sessions.create !== 'function') throw new Error('这个版本没有提供新建会话接口')
             const source = liveState?.sessions?.[state.sessionId]
-            const options = source?.workspaceId !== undefined
-              ? { workspaceId: source.workspaceId }
-              : source?.cwd !== undefined ? { cwd: source.cwd } : {}
             let created
-            try {
-              created = await sessions.create(options)
-            } catch (error) {
-              throw new Error(`新建会话失败：${error instanceof Error ? error.message : String(error)}`)
+            // 0.4: the client `sessions` service no longer creates sessions; uiWorkspace
+            // resolves (or creates) the reusable blank session of a workspace instead.
+            const workspaceService = ctxRef?.get?.('uiWorkspace')
+            if (workspaceService?.connectWorkspace && source?.workspaceId !== undefined) {
+              try {
+                created = await workspaceService.connectWorkspace(source.workspaceId)
+              } catch (error) {
+                throw new Error(`新建会话失败：${error instanceof Error ? error.message : String(error)}`)
+              }
+            } else {
+              // Older DSH: create through the Client controller so the Host catalogues the
+              // Session and the sidebar learns about it immediately.
+              const sessions = ctxRef?.get?.('sessions')
+              if (!sessions || typeof sessions.create !== 'function') throw new Error('这个版本没有提供新建会话接口')
+              const options = source?.workspaceId !== undefined
+                ? { workspaceId: source.workspaceId }
+                : source?.cwd !== undefined ? { cwd: source.cwd } : {}
+              try {
+                created = await sessions.create(options)
+              } catch (error) {
+                throw new Error(`新建会话失败：${error instanceof Error ? error.message : String(error)}`)
+              }
             }
             payload = await api('/inject', { targetSessionId: created, file, digest: `${preview?.turns ?? ''} 段对话`, visible: 'true' })
             setResult({ ok: true, text: `已新建会话 ${String(created).slice(0, 14)} 并投递` })
@@ -903,7 +914,7 @@ window.__ModuleLoader__.load({
     function ForkMenuRow(props) {
       const [menuOpen, setMenuOpen] = props.useMenuOpenState ? props.useMenuOpenState() : [false, () => {}]
       return h(MenuRow, {
-        label: '从某一轮分叉…',
+      label: '分叉会话（选轮次）…',
         onClick: () => {
           if (typeof setMenuOpen === 'function') setMenuOpen(false)
           setDialog({ kind: 'fork', sessionId: props.sessionId, title: props.displayTitle })

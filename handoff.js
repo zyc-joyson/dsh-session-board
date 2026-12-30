@@ -264,7 +264,16 @@ export async function injectBundle(ctx, { targetSessionId, file, digest, newIn, 
     } finally {
       disposeObservation(observed)
     }
-    const workspace = (registry?.list?.() ?? []).find(item => item.path === directory)
+    const workspace = (() => {
+      // 0.4: workspace membership is a registry fact; fall back to matching the environment's
+      // main directory for older releases where Workspace.path existed.
+      try {
+        const owner = registry?.resolveBySession?.(newIn)
+        if (owner !== undefined) return owner
+      } catch { /* fall through */ }
+      return (registry?.list?.() ?? []).find(item =>
+        (registry?.environments?.mainDirectory?.(item.defaultEnvironmentId) ?? item.path) === directory)
+    })()
     const selection = ctx.get('agentDefaultModel')?.currentSelection?.() ?? {}
     target = `session-${randomUUID()}`
     let setup
