@@ -138,17 +138,26 @@ function fileCandidates(calls) {
  */
 export function buildBundle({ events, startSeq, endSeq, title, channel, description }) {
   const range = events.filter(event => event.seq >= startSeq && event.seq <= endSeq)
+  // Only a message the user actually sent opens a new exchange. DSH also writes injected
+  // context (runtime reminders, skill catalogs, timestamps, mnemon snapshots) as
+  // `user/message` events inside the same turn; treating those as the next turn used to
+  // cut the previous export range before the assistant's reply.
+  const hasUserPrompts = range.some(event => event.type === 'user/message' && event.data?.source?.kind === 'user')
+  const startsTurn = event => event.type === 'user/message'
+    && (!hasUserPrompts || event.data?.source?.kind === 'user')
   const turns = []
   const calls = []
   let current
 
   for (const event of range) {
-    if (event.type === 'user/message') {
+    if (startsTurn(event)) {
       if (current !== undefined) turns.push(current)
       current = { user: textOf(event.data ?? event).trim(), replies: [], tools: [] }
       continue
     }
     if (current === undefined) continue
+    // Injected context is not a user turn; keep it out of the exported exchange.
+    if (event.type === 'user/message') continue
     if (event.type === 'assistant/message') {
       const text = textOf(event.data ?? event).trim()
       if (text) current.replies.push(text)

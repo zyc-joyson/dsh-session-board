@@ -366,12 +366,22 @@ async function summarize(ctx, sessionId, options = {}) {
 }
 
 /**
+ * DSH records injected context (runtime reminders, skill catalogs, timestamps, mnemon
+ * snapshots...) as `user/message` events inside the same turn as the user's prompt.
+ * Only a message whose source is the user starts a new turn; everything else belongs
+ * to the turn that is already open.
+ */
+function isUserPromptEvent(event) {
+  return event?.type === 'user/message' && event?.data?.source?.kind === 'user'
+}
+
+/**
  * Turns as two views of the same history:
  *  - `original` — what the append-only log recorded, i.e. what the chat UI shows;
  *  - `visible`  — what the model's surface currently holds, i.e. after replacements.
  * A turn is a user message plus everything up to the next user message.
  */
-async function turnsOf(ctx, sessionId) {
+export async function turnsOf(ctx, sessionId) {
   const live = ctx.get('sessions').get(sessionId)
   const observed = await observe(ctx, sessionId)
   try {
@@ -395,6 +405,11 @@ async function turnsOf(ctx, sessionId) {
     const surface = live !== undefined && Array.isArray(live.surface?.nodes) ? live.surface.nodes : null
     const source = surface ?? events.filter(event => event.surfaceOp === 'append').map(event => event.seq)
 
+    // Old/imported logs may have no explicit source kinds. Keep the old split behaviour
+    // there instead of returning zero turns.
+    const hasUserPrompts = source.some(seq => isUserPromptEvent(eventOf(seq)))
+    const startsTurn = event => event.type === 'user/message' && (!hasUserPrompts || isUserPromptEvent(event))
+
     const turns = []
     let current
     const close = () => { if (current !== undefined) turns.push(current) }
@@ -402,7 +417,7 @@ async function turnsOf(ctx, sessionId) {
     for (const seq of source) {
       const event = eventOf(seq)
       if (event === undefined) continue
-      if (event.type === 'user/message') {
+      if (startsTurn(event)) {
         close()
         current = {
           startSeq: seq,
@@ -423,6 +438,9 @@ async function turnsOf(ctx, sessionId) {
       }
       if (current === undefined) continue
       current.endSeq = seq
+      // Injected user/message context stays inside the turn for range selection, but it
+      // is not part of the exchange shown/exported as the user's words.
+      if (event.type === 'user/message') continue
       if (event.type === 'assistant/message') {
         const text = textOf(event.data ?? event).trim()
         if (text) {
@@ -442,7 +460,7 @@ async function turnsOf(ctx, sessionId) {
     close()
 
     const real = turns.filter(turn => turn.sourceKind === 'user')
-    const shown = real.length > 0 ? real : turns
+    const shown = hasUserPrompts && real.length > 0 ? real : turns
     return shown.map((turn, index) => ({
       index: index + 1,
       sourceKind: turn.sourceKind,
@@ -471,7 +489,7 @@ async function turnsOf(ctx, sessionId) {
  * continues from there. A turn whose reply never landed offers its user message
  * instead, which the Host balances into a closed turn on its own.
  */
-async function timelineOf(ctx, sessionId) {
+export async function timelineOf(ctx, sessionId) {
   const observed = await observe(ctx, sessionId)
   try {
     const events = Array.isArray(observed.events) ? observed.events : []
@@ -479,8 +497,15 @@ async function timelineOf(ctx, sessionId) {
     // before the next prompt, so the child keeps that whole exchange; the last prompt
     // cuts at the newest event.
     const prompts = []
+    const candidates = []
     events.forEach((event, index) => {
-      if (event?.type !== 'user/message') return
+      if (event?.type === 'user/message' && isUserPromptEvent(event)) candidates.push({ event, index })
+    })
+    // Fall back to every user/message only for old logs without source kinds.
+    if (candidates.length === 0) {
+      events.forEach((event, index) => { if (event?.type === 'user/message') candidates.push({ event, index }) })
+    }
+    candidates.forEach(({ event, index }) => {
       const label = cleanPreview(textOf(event.data ?? event))
       if (label) prompts.push({ index, label })
     })
