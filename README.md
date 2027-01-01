@@ -4,6 +4,11 @@
 
 ![右侧栏「白板」：上半部分是任务清单，下半部分是轮次列表](docs/images/board.png)
 
+## 版本支持
+
+- **DSH 0.4.x**：支持，已在 `0.4.0-rc.2` 上实测（`engines.dsh` 为 `>=0.4.0-rc.2 <0.5.0-0`）。
+- **DSH 0.3.x 及更早**：不支持。工作区复制/移动依赖 0.4 的 `sessionData.fork` 与 `agents.createFromData`。
+
 ## 安装
 
 ```sh
@@ -13,7 +18,7 @@ dsh plugin --profile desktop add github:zyc-joyson/dsh-session-board
 dsh plugin --profile desktop add @zyc_joyson/dsh-session-board
 ```
 
-其它 profile 把 `desktop` 换成对应名字。也可以下载 [v1.0.5 tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.5/zyc_joyson-dsh-session-board-1.0.5.tgz)，在 **Plugins → Add plugin** 里安装。
+其它 profile 把 `desktop` 换成对应名字。也可以下载 [v1.0.6 tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.6/zyc_joyson-dsh-session-board-1.0.6.tgz)，在 **Plugins → Add plugin** 里安装。
 
 如果要把交接包发给别人或别的机器，接收方还需要配套 skill；只在本机用可以跳过：
 
