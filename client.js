@@ -7,7 +7,7 @@
  *  - Session row menu: "修改对话工作区…" and "分叉会话（选轮次）…", plus their dialogs.
  */
 window.__ModuleLoader__.load({
-  id: '@zyc-joyson/dsh-session-board',
+  id: '@zyc_joyson/dsh-session-board',
   factory: (require) => {
     const React = require('react')
     const h = React.createElement

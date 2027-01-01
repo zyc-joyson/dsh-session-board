@@ -10,10 +10,10 @@
 # GitHub
 dsh plugin --profile desktop add github:zyc-joyson/dsh-session-board
 # npm
-dsh plugin --profile desktop add @zyc-joyson/dsh-session-board
+dsh plugin --profile desktop add @zyc_joyson/dsh-session-board
 ```
 
-其它 profile 把 `desktop` 换成对应名字。也可以下载 [v1.0.3 tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.3/zyc-joyson-dsh-session-board-1.0.3.tgz)，在 **Plugins → Add plugin** 里安装。
+其它 profile 把 `desktop` 换成对应名字。也可以下载 [v1.0.4 tgz](https://github.com/zyc-joyson/dsh-session-board/releases/download/v1.0.4/zyc_joyson-dsh-session-board-1.0.4.tgz)，在 **Plugins → Add plugin** 里安装。
 
 如果要把交接包发给别人或别的机器，接收方还需要配套 skill；只在本机用可以跳过：
 
