@@ -1,4 +1,4 @@
 - insert:
     - id: session-board
-  name: '@zyc_joyson/dsh-session-board'
+      name: '@zyc_joyson/dsh-session-board'
       config: {}

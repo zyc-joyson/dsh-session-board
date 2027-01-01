@@ -1,6 +1,6 @@
 {
   "name": "@zyc_joyson/dsh-session-board",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "module",
   "description": "Session whiteboard for DeepSeek Harness: hide selected turns from the model while chat still shows them, a turn-picker entry over DSH's native session fork, and export or deliver redacted handoff packs to existing or new sessions; plus task summaries and workspace moves.",
   "scripts": {
