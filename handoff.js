@@ -84,7 +84,12 @@ export function redact(input, { username = process.env.USERNAME ?? '', hostname 
   }
 
   for (const pattern of KEY_PATTERNS) apply(pattern, 'key', match => `«KEY:${fingerprint(match)}»`)
-  apply(/[A-Za-z]:(?:\\|\/)(?:Users|Documents and Settings)(?:\\|\/)[^\\/\s"']+(?:[\\/][^\s"'`]*)?/g,
+  // Inline-code paths may contain spaces and CJK punctuation (e.g. a desktop folder name),
+  // so replace the whole backtick span before applying the token-level path rule.
+  apply(/`[A-Za-z]:[\\/][^`\r\n]*`/g, 'path', match => '`«本地路径»`')
+  // Redact any Windows drive-letter absolute path, not only X:\Users\... (e.g. D:\local-sd\...).
+  // Stop before punctuation so trailing prose is not swallowed into the placeholder.
+  apply(/(?<![A-Za-z0-9])[A-Za-z]:[\\/](?:[^\s"'`<>|，。；：！？、（）【】\[\]{}「」『』《》]*[^\s"'`<>|，。；：！？、（）【】\[\]{}「」『』《》.,;:!?])/g,
     'path', () => '«本地路径»')
   apply(/\/(?:Users|home)\/[^/\s"']+(?:\/[^\s"'`]*)?/g, 'path', () => '«本地路径»')
   if (hostname) apply(new RegExp(hostname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'host', () => '«HOST»')
@@ -357,4 +362,3 @@ function disposeObservation(observed) {
     else if (typeof observed?.dispose === 'function') observed.dispose()
   } catch { /* already released */ }
 }
-
